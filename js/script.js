@@ -1,41 +1,45 @@
-document.addEventListener('DOMContentLoaded', () => {
-  const menuToggle = document.getElementById('menu-toggle');
-  const menuMobile = document.getElementById('menu-mobile');
-  const menuIcon = document.getElementById('menu-icon');
+$(function () {
+  // ! Navbar
+  const $menuToggle = $('#menu-toggle');
+  const $menuMobile = $('#menu-mobile');
+  const $menuIcon = $('#menu-icon');
 
-  if (menuToggle && menuMobile && menuIcon) {
+  if ($menuToggle.length && $menuMobile.length && $menuIcon.length) {
+    const isMenuOpen = () => $menuMobile.hasClass('active');
+
     const setMenuOpen = (isOpen) => {
-      menuMobile.classList.toggle('active', isOpen);
-      menuIcon.classList.toggle('fa-bars', !isOpen);
-      menuIcon.classList.toggle('fa-xmark', isOpen);
+      const openState = Boolean(isOpen);
+      $menuMobile.toggleClass('active', openState);
+      $menuIcon.toggleClass('fa-bars', !openState).toggleClass('fa-xmark', openState);
+      $menuToggle.attr('aria-expanded', String(openState));
     };
 
-    menuToggle.addEventListener('click', () => {
-      setMenuOpen(!menuMobile.classList.contains('active'));
+    setMenuOpen(isMenuOpen());
+
+    $menuToggle.on('click', (event) => {
+      event.stopPropagation();
+      setMenuOpen(!isMenuOpen());
     });
 
-    menuMobile.addEventListener('click', (event) => {
-      if (event.target instanceof Element && event.target.closest('a')) {
+    $menuMobile.on('click', (event) => {
+      event.stopPropagation();
+      if ($(event.target).closest('a').length) {
         setMenuOpen(false);
       }
     });
 
-    document.addEventListener('click', (event) => {
-      if (
-        menuMobile.classList.contains('active') &&
-        event.target instanceof Node &&
-        !menuMobile.contains(event.target) &&
-        !menuToggle.contains(event.target)
-      ) {
+    $(document).on('click', (event) => {
+      if (isMenuOpen() && !$(event.target).closest('#menu-mobile, #menu-toggle').length) {
         setMenuOpen(false);
       }
     });
 
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && menuMobile.classList.contains('active')) {
+    $(document).on('keydown', (event) => {
+      if (event.key === 'Escape' && isMenuOpen()) {
         setMenuOpen(false);
-        menuToggle.focus();
+        $menuToggle.trigger('focus');
       }
     });
   }
+  // ! Navbar End
 });

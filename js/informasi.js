@@ -1,66 +1,93 @@
-document.addEventListener("DOMContentLoaded", function () {
-  const menuToggle = document.getElementById("menu-toggle");
-  const menuMobile = document.getElementById("menu-mobile");
-  const menuIcon = document.getElementById("menu-icon");
+$(function () {
+  // ! Navbar
+  const $menuToggle = $('#menu-toggle');
+  const $menuMobile = $('#menu-mobile');
+  const $menuIcon = $('#menu-icon');
 
-  if (menuToggle && menuMobile && menuIcon) {
+  if ($menuToggle.length && $menuMobile.length && $menuIcon.length) {
+    const isMenuOpen = () => $menuMobile.hasClass('active');
+
     const setMenuOpen = (isOpen) => {
-      menuMobile.classList.toggle("active", isOpen);
-      menuIcon.classList.toggle("fa-bars", !isOpen);
-      menuIcon.classList.toggle("fa-xmark", isOpen);
+      const openState = Boolean(isOpen);
+      $menuMobile.toggleClass('active', openState);
+      $menuIcon.toggleClass('fa-bars', !openState).toggleClass('fa-xmark', openState);
+      $menuToggle.attr('aria-expanded', String(openState));
     };
 
-    menuToggle.addEventListener("click", () => {
-      setMenuOpen(!menuMobile.classList.contains("active"));
+    setMenuOpen(isMenuOpen());
+
+    $menuToggle.on('click', (event) => {
+      event.stopPropagation();
+      setMenuOpen(!isMenuOpen());
     });
 
-    menuMobile.addEventListener("click", (event) => {
-      if (event.target instanceof Element && event.target.closest("a")) {
+    $menuMobile.on('click', (event) => {
+      event.stopPropagation();
+      if ($(event.target).closest('a').length) {
         setMenuOpen(false);
       }
     });
 
-    document.addEventListener("click", (event) => {
-      if (
-        menuMobile.classList.contains("active") &&
-        event.target instanceof Node &&
-        !menuMobile.contains(event.target) &&
-        !menuToggle.contains(event.target)
-      ) {
+    $(document).on('click', (event) => {
+      if (isMenuOpen() && !$(event.target).closest('#menu-mobile, #menu-toggle').length) {
         setMenuOpen(false);
       }
     });
 
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && menuMobile.classList.contains("active")) {
+    $(document).on('keydown', (event) => {
+      if (event.key === 'Escape' && isMenuOpen()) {
         setMenuOpen(false);
-        menuToggle.focus();
+        $menuToggle.trigger('focus');
       }
     });
   }
+  // ! Navbar End
 
-  const faqQuestions = document.querySelectorAll(".faq-question");
+  // ! FAQ Accordion
+  const $faqItems = $('.faq-item');
 
-  faqQuestions.forEach((question) => {
-    question.addEventListener("click", function () {
-      const faqItem = this.parentElement;
-      const faqAnswer = faqItem.querySelector(".faq-answer");
+  $faqItems.each(function () {
+    const $item = $(this);
+    const $question = $item.find('.faq-question');
+    $question.attr('aria-expanded', String($item.hasClass('active')));
+  });
 
-      document.querySelectorAll(".faq-item").forEach((item) => {
-        if (item !== faqItem) {
-          item.classList.remove("active");
-          const ans = item.querySelector(".faq-answer");
-          if (ans) ans.style.maxHeight = null;
-        }
-      });
+  $('.faq-question').on('click', function () {
+    const $question = $(this);
+    const $faqItem = $question.closest('.faq-item');
+    if (!$faqItem.length) {
+      return;
+    }
 
-      faqItem.classList.toggle("active");
+    const $faqAnswer = $faqItem.find('.faq-answer');
+    const willOpen = !$faqItem.hasClass('active');
 
-      if (faqItem.classList.contains("active")) {
-        faqAnswer.style.maxHeight = faqAnswer.scrollHeight + "px";
+    $faqItems.not($faqItem).each(function () {
+      const $otherItem = $(this);
+      $otherItem.removeClass('active');
+      $otherItem.find('.faq-question').attr('aria-expanded', 'false');
+      $otherItem.find('.faq-answer').css('max-height', '');
+    });
+
+    $faqItem.toggleClass('active', willOpen);
+    $question.attr('aria-expanded', String(willOpen));
+
+    if ($faqAnswer.length) {
+      if (willOpen) {
+        $faqAnswer.css('max-height', `${$faqAnswer[0].scrollHeight}px`);
       } else {
-        faqAnswer.style.maxHeight = null;
+        $faqAnswer.css('max-height', '');
+      }
+    }
+  });
+
+  $(window).on('resize', function () {
+    $('.faq-item.active').each(function () {
+      const $answer = $(this).find('.faq-answer');
+      if ($answer.length) {
+        $answer.css('max-height', `${$answer[0].scrollHeight}px`);
       }
     });
   });
+  // ! FAQ Accordion End
 });
