@@ -1,136 +1,196 @@
 $(function () {
-  // 1. Mobile Menu Toggle Logic
-  const menuToggle = document.getElementById('menu-toggle');
-  const menuMobile = document.getElementById('menu-mobile');
-  const menuIcon = document.getElementById('menu-icon');
+  // ! Navbar
+  const $menuToggle = $('#menu-toggle');
+  const $menuMobile = $('#menu-mobile');
+  const $menuIcon = $('#menu-icon');
 
-  if (menuToggle && menuMobile && menuIcon) {
+  if ($menuToggle.length && $menuMobile.length && $menuIcon.length) {
+    const isMenuOpen = () => $menuMobile.hasClass('active');
+
     const setMenuOpen = (isOpen) => {
-      menuMobile.classList.toggle('active', isOpen);
-      menuIcon.classList.toggle('fa-bars', !isOpen);
-      menuIcon.classList.toggle('fa-xmark', isOpen);
+      const openState = Boolean(isOpen);
+      $menuMobile.toggleClass('active', openState);
+      $menuIcon.toggleClass('fa-bars', !openState).toggleClass('fa-xmark', openState);
+      $menuToggle.attr('aria-expanded', String(openState));
     };
 
-    menuToggle.addEventListener('click', () => {
-      setMenuOpen(!menuMobile.classList.contains('active'));
+    setMenuOpen(isMenuOpen());
+
+    $menuToggle.on('click', (event) => {
+      event.stopPropagation();
+      setMenuOpen(!isMenuOpen());
     });
 
-    menuMobile.addEventListener('click', (event) => {
-      if (event.target instanceof Element && event.target.closest('a')) {
+    $menuMobile.on('click', (event) => {
+      event.stopPropagation();
+      if ($(event.target).closest('a').length) {
         setMenuOpen(false);
       }
     });
 
-    document.addEventListener('click', (event) => {
-      if (
-        menuMobile.classList.contains('active') &&
-        event.target instanceof Node &&
-        !menuMobile.contains(event.target) &&
-        !menuToggle.contains(event.target)
-      ) {
+    $(document).on('click', (event) => {
+      if (isMenuOpen() && !$(event.target).closest('#menu-mobile, #menu-toggle').length) {
         setMenuOpen(false);
       }
     });
 
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && menuMobile.classList.contains('active')) {
+    $(document).on('keydown', (event) => {
+      if (event.key === 'Escape' && isMenuOpen()) {
         setMenuOpen(false);
-        menuToggle.focus();
+        $menuToggle.trigger('focus');
       }
     });
   }
+  // ! Navbar End
 
-  // 2. Sidebar Dropdown / Accordion
-  const groupToggles = document.querySelectorAll('.group-toggle');
-  const sidebarGroups = document.querySelectorAll('.sidebar-group');
+  // ! Sidebar
+  const $groupToggles = $('.group-label');
+  const $sidebarGroups = $('.sidebar-group');
+  const $sidebarLinks = $('.sidebar-link');
 
-  groupToggles.forEach((toggle) => {
-    toggle.addEventListener('click', function () {
-      const parentGroup = this.closest('.sidebar-group');
-      const isOpen = parentGroup.classList.contains('active');
+  $groupToggles.on('click', function () {
+    const $parentGroup = $(this).closest('.sidebar-group');
+    const isOpen = $parentGroup.hasClass('active');
 
-      sidebarGroups.forEach((group) => group.classList.remove('active'));
+    $sidebarGroups.removeClass('active');
 
-      if (!isOpen) {
-        parentGroup.classList.add('active');
-      }
-    });
+    if (!isOpen) {
+      $parentGroup.addClass('active');
+    }
   });
 
-  const sidebarLinks = document.querySelectorAll('.sidebar-link');
-
   function setActiveSidebarItem(activeLink, activeGroup) {
-    sidebarLinks.forEach((link) => {
-      link.classList.toggle('active', link === activeLink);
+    $sidebarLinks.each(function () {
+      $(this).toggleClass('active', this === activeLink);
     });
 
-    sidebarGroups.forEach((group) => group.classList.remove('active'));
-    (activeGroup || activeLink?.closest('.sidebar-group'))?.classList.add('active');
+    $sidebarGroups.removeClass('active');
+
+    const $activeGroup = activeGroup
+      ? $(activeGroup)
+      : activeLink
+        ? $(activeLink).closest('.sidebar-group')
+        : $();
+
+    $activeGroup.addClass('active');
   }
 
   function updateLightScrollSpy() {
-    const landmarks = document.querySelectorAll('.doc-title-section, .doc-section[id]');
-    const activationLine = window.scrollY + 140;
-    let activeLandmark = landmarks[0];
-
-    landmarks.forEach((landmark) => {
-      if (landmark.getBoundingClientRect().top + window.scrollY <= activationLine) {
-        activeLandmark = landmark;
-      }
-    });
-
-    if (!activeLandmark) {
-      setActiveSidebarItem(null, null);
+    const $landmarks = $('.doc-title-section, .doc-section[id]');
+    if (!$landmarks.length) {
       return;
     }
 
-    const isChapterTitle = activeLandmark.classList.contains('doc-title-section');
-    const activeSection = isChapterTitle
-      ? activeLandmark.closest('section')?.querySelector('.doc-section[id]')
-      : activeLandmark;
-    const activeLink = activeSection
-      ? Array.from(sidebarLinks).find((link) => link.getAttribute('href') === `#${activeSection.id}`)
-      : null;
+    const activationLine = $(window).scrollTop() + 140;
+    let activeLandmark = $landmarks.get(0);
 
-    setActiveSidebarItem(isChapterTitle ? null : activeLink, activeLink?.closest('.sidebar-group'));
-  }
-
-  sidebarLinks.forEach((link) => {
-    link.addEventListener('click', () => setActiveSidebarItem(link, null));
-  });
-
-  window.addEventListener('scroll', updateLightScrollSpy, { passive: true });
-  window.addEventListener('resize', updateLightScrollSpy);
-
-  // 3. Asynchronous File Loader
-  const includeTargets = $('[data-include]');
-  let loadedCount = 0;
-
-  includeTargets.each(function () {
-    const $el = $(this);
-    const file = $el.data('include');
-
-    $el.load(file, function (response, status, xhr) {
-      if (status !== 'success') {
-        console.error(`Gagal memuat ${file}:`, xhr.status, xhr.statusText);
-        $el.attr('role', 'alert')
-          .html('<p style="color: red; padding: 1rem;">Materi gagal dimuat. Silakan muat ulang halaman.</p>');
-      }
-
-      loadedCount++;
-
-      if (loadedCount === includeTargets.length) {
-        updateLightScrollSpy();
-
-        if (window.location.hash) {
-          const target = document.querySelector(window.location.hash);
-          if (target) {
-            setTimeout(() => {
-              target.scrollIntoView({ behavior: 'smooth' });
-            }, 100);
-          }
-        }
+    $landmarks.each(function () {
+      const offsetTop = $(this).offset()?.top;
+      if (typeof offsetTop === 'number' && offsetTop <= activationLine) {
+        activeLandmark = this;
       }
     });
+
+    const $activeLandmark = $(activeLandmark);
+    const isChapterTitle = $activeLandmark.hasClass('doc-title-section');
+    const $activeSection = isChapterTitle
+      ? $activeLandmark.closest('section').find('.doc-section[id]').first()
+      : $activeLandmark;
+
+    const sectionId = $activeSection.attr('id');
+    const activeLink = sectionId
+      ? $sidebarLinks
+        .filter(function () {
+          return $(this).attr('href') === `#${sectionId}`;
+        })
+        .get(0)
+      : null;
+
+    const activeGroup = activeLink
+      ? $(activeLink).closest('.sidebar-group').get(0)
+      : null;
+
+    setActiveSidebarItem(isChapterTitle ? null : activeLink, activeGroup);
+  }
+
+  $sidebarLinks.on('click', function () {
+    setActiveSidebarItem(this, null);
   });
+
+  $(window).on('scroll', updateLightScrollSpy);
+  $(window).on('resize', updateLightScrollSpy);
+  // ! Sidebar End
+
+  // ! Asynchronous File Loader
+  function scrollToHashIfPresent() {
+    const rawHash = window.location.hash;
+    if (!rawHash || rawHash === '#') {
+      return;
+    }
+
+    let $target = $();
+    try {
+      $target = $(rawHash);
+    } catch {
+      return;
+    }
+
+    if ($target.length) {
+      const offsetTop = $target.offset()?.top;
+      if (typeof offsetTop === 'number') {
+        const scrollMarginTop = parseFloat($target.css('scroll-margin-top')) || 0;
+        setTimeout(() => {
+          $('html, body').animate(
+            {
+              scrollTop: Math.max(0, offsetTop - scrollMarginTop),
+            },
+            'slow'
+          );
+        }, 100);
+      }
+    }
+  }
+
+  const $includeTargets = $('[data-include]');
+  const totalIncludes = $includeTargets.length;
+
+  if (totalIncludes === 0) {
+    updateLightScrollSpy();
+    scrollToHashIfPresent();
+  } else {
+    let loadedCount = 0;
+
+    $includeTargets.each(function () {
+      const $element = $(this);
+      const file = $element.attr('data-include');
+
+      if (!file) {
+        loadedCount++;
+        if (loadedCount === totalIncludes) {
+          updateLightScrollSpy();
+          scrollToHashIfPresent();
+        }
+        return;
+      }
+
+      $element.load(file, function (response, status, xhr) {
+        if (status !== 'success') {
+          console.error(`Gagal memuat ${file}:`, xhr.status, xhr.statusText);
+          $element
+            .attr('role', 'alert')
+            .html(
+              '<p style="color: red; padding: 1rem;">Materi gagal dimuat. Silakan muat ulang halaman.</p>'
+            );
+        }
+
+        loadedCount++;
+
+        if (loadedCount === totalIncludes) {
+          updateLightScrollSpy();
+          scrollToHashIfPresent();
+        }
+      });
+    });
+  }
+  // ! Asynchronous File Loader End
 });
